@@ -1,0 +1,407 @@
+DAY ONE BUDGET
+Complete feature detail and flow
+Android + iOS, one app, one shared household
+
+
+1. APP KYA HAI
+---------------
+Day One Budget ghar ka planner hai. Ek ghar ke tamam logon ka data shared hai.
+Do roles hain: Earner aur Household member.
+Kaun kya kar sakta hai yeh permissions se tay hota hai. Gender se koi rule nahi banta.
+
+Plan calendar month par nahi chalta. Cycle ek salary date se agle salary date tak hai.
+7 January agle cycle ka pehla din hai, pichle cycle ka aakhri din nahi.
+
+App sirf record rakhti hai. Koi bank transfer, koi order, koi tax khud nahi hoti.
+Approve, allocate, schedule, aur salary confirm sirf decision save karte hain.
+
+Languages: app ki layout English aur Urdu. Roman Urdu sirf Smart Scan aur Assistant
+ki copy ke liye hai, teesri layout nahi.
+
+Design: navy, emerald, light background, white cards, Material 3.
+State Riverpod se hai. Routes GoRouter se hain.
+Mock data on ho to sab in-memory household mein rehta hai.
+Mock data off ho to wahi methods Spring Boot REST call karti hain.
+
+
+2. LAYERS
+---------
+Screen  ->  Riverpod controller  ->  Repository  ->  Mock store  OR  REST
+
+Har action screen par chhupane se pehle repository permission check karti hai.
+Permission na ho to write nahi hoti, aur "permission denied" return hota hai.
+
+
+3. POORA RASTA: ACCOUNT SE HOME
+-------------------------------
+
+  [Splash]
+      |
+      v
+  Account hai?
+      | no                          | haan, email verify nahi
+      v                             v
+  [Welcome]                    [Verify email]
+      |                             |
+      +-- Sign in                   |
+      +-- Sign up                   |
+      +-- Forgot password           |
+      |                             |
+      +-------------+---------------+
+                    v
+             Family hai?
+              | no          | haan
+              v             |
+        [Family setup]      |
+          |        |        |
+       Create    Join       |
+          |        |        |
+          v        |        |
+   [Salary setup]  |        |
+    save or skip   |        |
+          |        |        |
+          v        |        |
+     [Invite]      |        |
+          |        |        |
+          +--------+--------+
+                   v
+            [Continue as]
+            member card
+                   |
+                   v
+              [Member PIN]
+                   |
+                   v
+                [Home]
+
+Sign up par sirf naam, email, password, confirm password, aur terms hain.
+Salary account form par nahi likhi jati.
+
+Create family: founder Earner banta hai, PIN set hota hai, onboarding salary
+screen par rukta hai. Naye ghar ki expected salary 0 aur salary day 1 se start
+hoti hai. Amount aur day 1 se 31 save karne par onboarding invite par chala jata
+hai. Skip par salary configured false rehti hai aur invite par chala jata hai.
+
+Join family: invite code se existing ghar. Salary dubara nahi likhi jati.
+Onboarding complete ho jata hai.
+
+Continue as last user yaad nahi rakhta. App band karke kholo to session restore
+nahi hoti. Har dafa member card aur PIN chahiye. Ek waqt par ek member signed in.
+
+More screen se Switch member sirf member session band karta hai.
+Sign out account member session aur account dono band karta hai.
+
+
+4. HOME KE BAAD TABS
+--------------------
+Bottom bar par Home hamesha hota hai. Phir permission ke hisaab se zyada se zyada
+teen aur tabs: Plan, Approvals, Requests, Scan, Inventory. Jo tabs bar mein na
+aa saken woh More mein chale jate hain. More hamesha aakhri tab hai.
+
+Amina (sab permissions):  Home, Plan, Approvals, Requests, More
+                          Scan, Inventory, Schedule, Salary settings, Permissions More mein
+Omar  (plan, approve nahi): Home, Plan, Requests, Scan, More
+Hira  (salary nahi):        Home, Requests, Scan, Inventory, More
+Zayn  (scan nahi):          Home, Requests, Inventory, More
+
+Approvals tab par pending count ka badge hota hai.
+
+More ke andar, jiski permission ho:
+  Smart Scan, Inventory, Purchase schedule, Notifications, Assistant,
+  Language, Salary settings, Permissions.
+Neeche Switch member aur Sign out account.
+
+
+5. FEATURE: SALARY PLANNER
+--------------------------
+
+Cycle
+  Salary day har mahine us din par cycle kholta hai.
+  Day 31 chhote mahine mein us mahine ke aakhri din par clamp hota hai.
+  February 2024, salary day 31: 31 Jan se 29 Feb tak.
+  Demo North House: salary day 7, expected Rs 250,000.
+  8 Dec 2026 par open cycle: 7 Dec 2026 se 7 Jan 2027.
+  Cycle id start date hai, jaise 2026-12-07.
+
+Expected aur received
+  Expected salary ghar ke earners ke expected amounts ka sum hai.
+  Salary received us cycle ki confirmed payments ka sum hai.
+  Payment method: bank transfer, cash, ya other. Amount poore rupees PKR.
+  Jab tak koi payment confirm na ho, received 0 hai.
+  250,000 us waqt expected rehti hai, spendable nahi.
+  Status: not received, partial, received, above expected.
+  Confirm sirf Earner kar sakta hai jiske paas salary edit ho.
+  Confirm kisi ko paise nahi bhejta.
+
+Flexible balance
+  received
+    minus fixed recurring expenses
+    minus is cycle mein allocated approved requests
+    minus is cycle ke scheduled installments
+    minus savings
+
+  Pending aur deferred requests dikhti hain, balance se nahi kat-tin.
+  Jo approved request abhi allocate nahi hui, eligible list mein rehti hai,
+  balance se tab kat-ti hai jab Earner allocate kare.
+
+Planner par kya dikhta hai
+  1. Salary received
+  2. Fixed recurring expenses
+  3. Approved household requests (allocated)
+  4. Future purchase installments jo is cycle mein aati hain
+  5. Savings allocation
+  6. Remaining flexible balance
+  7. Deferred aur pending requests
+  Timeline chips, bar chart, request breakdown, teen AI ideas.
+
+Allocate aur defer
+  Sirf approved request allocate ho sakti hai.
+  Sort: urgent, phir high, phir normal, phir low.
+  Us ke andar pehle overdue (needed-by date guzar chuki), phir carried-forward.
+  Allocate current cycle par amount lock karta hai. Dubara allocate amount nahi badalta.
+  Doosre cycle par pehle se allocated request ko yahan move nahi kiya jata.
+  Defer sirf woh Earner kar sakta hai jo approve bhi kar sake.
+  Defer ke liye reason aur baad ki real cycle chahiye.
+  Defer hold hata deta hai, status deferred karta hai, aur carry-forward likhta hai.
+
+Teen ideas sirf display hain, apply nahi hoti:
+  Urgent first
+  Protect savings (salary ka 10 percent, phir jo urgent us ke andar fit ho)
+  Hold for next cycle
+
+Current cycle edit
+  Is cycle ka expense amount badal sakte hain.
+  "Update future amount" tabhi recurring default badalta hai jab user khud switch
+  kare, aur us ke paas recurring-defaults permission ho.
+  Bina us switch ke template purana rehta hai.
+  Band ho chuki cycle pehli dafa khulne par apne expenses save kar leti hai.
+  Baad ki template tabdeeli us purani cycle ko nahi likhti.
+  Current cycle ke ilawa expense edit nahi hota.
+  Savings sirf current cycle par, amount 0 ya us se zyada.
+
+Demo fixed templates (jab tak future amount update na ho)
+  Rent 80,000 + Utilities 15,000 + Groceries 40,000 + School 25,000
+  + Transport 12,000 = 172,000
+  Is cycle ke scheduled: internet 3,500 aur grocery 8,000 = 11,500
+  Savings 0, koi confirmed payment nahi, koi allocation nahi:
+  received 0, is liye flexible balance expected 250,000 se nahi banta.
+  Jab received 250,000 confirm ho aur kuch allocate na ho:
+  flexible = 250,000 - 172,000 - 0 - 11,500 - 0 = 66,500
+
+Salary settings
+  Earner expected amount aur salary day update kar sakta hai.
+  Doosra earner add ho to household expected un ka sum ban jata hai.
+  Salary day pehle configured earner se aata hai.
+
+
+6. FEATURE: HOUSEHOLD REQUESTS
+-------------------------------
+
+  Member form bharta hai
+        |
+        v
+     Pending
+        |
+        +-- Approve ----> approved, is cycle par allocation hold
+        |                 salary abhi nahi kat-ti
+        |
+        +-- Defer ------> reason + baad ki cycle
+        |                 carry-forward, history rehti hai
+        |
+        +-- Reject -----> reason zaroori, history rehti hai
+
+Form fields: product name, category, estimated price, priority, needed by, note.
+Categories: groceries, household, utilities, education, health, transport, rent, other.
+Priority: low, normal, high, urgent.
+Status: pending, approved, deferred, rejected.
+
+Submit sirf us member ka hai jiske paas submit permission ho.
+List woh dekhta hai jiske paas view requests ho.
+Apni request ka detail aur status timeline dono hain.
+
+Approve hold us waqt ki estimated price par banta hai.
+Baad mein request ki price badalne se hold amount nahi badalta.
+Sirf authorized Earner decide kar sakta hai: role Earner AUR canApproveRequests.
+Household member ke flags edit hon to bhi approval un se hata di jati hai.
+
+Demo requests
+  Shoes, Hira, high, Rs 4,500, pending
+  Rice, Zayn, normal, Rs 3,200, pending, AI explanation ke sath
+  Filter, deferred, agle cycle par carry-forward
+
+
+7. FEATURE: APPROVALS
+---------------------
+Inbox pending requests dikhata hai.
+Detail par approve, defer, ya reject.
+Defer aur reject par reason.
+Defer par target cycle, jo current cycle ke baad ki real salary start ho.
+History har decision ka event rakhti hai: kis ne, kab, kya kiya.
+Notification bhi likhi jati hai: submitted, approved, deferred, rejected.
+
+
+8. FEATURE: SMART SCAN
+----------------------
+Ek image se ek product. Kai products ek photo se nahi.
+
+  Camera ya gallery
+        |
+        v
+     Preview
+        |
+        v
+    Processing
+        |
+        v
+   AI result (name, brand, size, qty, price, stock, priority, reason)
+        |
+        v
+   User review aur edit
+        |
+        v
+   Submit as pending request
+
+AI result review se pehle submit nahi hota.
+Uncertain fields (aksar price aur stock) user ke samne rehte hain.
+Scan permission ke bina camera flow nahi chalta.
+Copy English, Urdu, ya Roman Urdu mein ho sakti hai.
+
+
+9. FEATURE: INVENTORY
+---------------------
+Items: name, quantity, unit, category, low-stock flag.
+View permission se list.
+Manage permission se naya item.
+Stock dekhna purchase nahi karta.
+
+
+10. FEATURE: PURCHASE SCHEDULE
+------------------------------
+Naam, estimated amount, planned date, note.
+Add aur remove sirf schedule permission se.
+Jo date is salary cycle ke andar aati hai, planner us amount ko installment
+ke tor par flexible balance se kaat-ta hai.
+Schedule order place nahi karta.
+
+
+11. FEATURE: NOTIFICATIONS
+--------------------------
+Kinds: request submitted, approved, deferred, rejected.
+List aur mark all read.
+Home unread count dikhata hai.
+
+
+12. FEATURE: ASSISTANT
+----------------------
+Sawal English, Urdu, ya Roman Urdu mein.
+Mock replies fixed hain: remaining balance, scan, defer.
+Jab salary confirm na ho, assistant kehta hai ke amount spend ke liye available nahi.
+Assistant kharidari ya payment nahi karta.
+
+
+13. FEATURE: LANGUAGE
+---------------------
+App strings English ya Urdu.
+Roman Urdu layout switch nahi hai.
+
+
+14. FEATURE: PERMISSIONS
+------------------------
+Sirf canManageMemberPermissions wala member flags badal sakta hai.
+Role Earner ya Household member rehta hai.
+Household member par canApproveRequests hamesha false likhi jati hai.
+
+Flags:
+  View salary plan
+  Edit salary plan
+  Manage recurring defaults
+  Approve requests          (sirf Earner par reh sakti hai)
+  View requests
+  Submit requests
+  Use Smart Scan
+  View inventory
+  Manage inventory
+  Schedule purchases
+  Manage member permissions
+
+Fixed rules, flags se alag:
+  Approve / defer / reject     = Earner AND canApproveRequests
+  Confirm salary received      = Earner AND canEditSalaryPlan
+  Update future expense amount = canManageRecurringDefaults
+
+Demo log
+  Amina Qureshi   Earner            sab flags
+  Omar Qureshi    Earner            plan aur schedule; approve nahi; future defaults nahi
+  Hira Qureshi    Household member  requests, scan, stock view; salary nahi
+  Zayn Qureshi    Household member  requests aur stock view; scan nahi
+
+
+15. SALARY CYCLE FLOW
+---------------------
+
+  Expected salary (household profile)
+        |
+        v
+  Earner payment confirm karta hai  --->  Salary received
+        |                                      |
+        |                                      v
+        |                              Fixed expenses
+        |                              Allocated approved requests
+        |                              In-cycle installments
+        |                              Savings
+        |                                      |
+        |                                      v
+        |                              Flexible balance
+        |
+        +-- Pending / deferred list (balance se bahar)
+
+  Past cycle chip  --->  pehle se saved amounts, edit band
+  Future cycle chip ---> preview, store nahi hota jab tak woh cycle na khule
+
+
+16. REQUEST SE PLAN TAK
+-----------------------
+
+  Form  --+
+          +--> Pending --> Earner decision
+  Scan  --+         |            |           |
+                    |         Approve      Defer        Reject
+                    |            |           |            |
+                    |            v           v            v
+                    |      Allocation    Carry to     History only
+                    |      hold          later cycle
+                    |            |
+                    |            v
+                    |      Planner: eligible, urgent pehle
+                    |            |
+                    |            v
+                    |      Earner Allocate (amount lock)
+                    |            |
+                    |            v
+                    +-----> Flexible balance update
+                            koi payment nahi
+
+
+17. DEMO GHAR AUR NAYA GHAR
+---------------------------
+North House (household-demo) seed hai.
+Expected Rs 250,000, salary day 7, upar wale char members, teen requests.
+Continue as isi ghar ke members dikhata hai.
+
+Naya account naya ghar banaye to salary 0 se start hoti hai.
+Wahan 250,000 tab aati hai jab founder salary setup par amount likhe.
+Join karne wala us ghar ki pehle se saved expected salary use karta hai.
+
+
+18. APP KABHI YE NAHI KARTI
+---------------------------
+Bank ya wallet se payment.
+Dukaan par order.
+Tax calculate ya file.
+AI idea ko khud apply.
+Approved allocation ko chupke se badalna.
+Past cycle ko naye template se dobara likhna.
+Bina reason defer ya reject.
+Bina permission approve, salary confirm, ya future default change.
+Ek photo se ek se zyada product maan lena.
+Gender se koi screen ya action tay karna.
